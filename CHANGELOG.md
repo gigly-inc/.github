@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/gigly-inc/.github/compare/v1.8.0...v1.9.0) (2026-12-04)
+
+
+### Features
+
+* bump the gigly qlty source's tag through Renovate ([#82](https://github.com/gigly-inc/.github/issues/82)) ([3e74ac4](https://github.com/gigly-inc/.github/commit/3e74ac4e2a32fb9c2a17f6e5da6e9f26aab7a724))
+
 ## [1.8.0](https://github.com/gigly-inc/.github/compare/v1.7.0...v1.8.0) (2026-11-25)
 
 
