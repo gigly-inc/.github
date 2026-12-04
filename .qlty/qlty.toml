@@ -23,7 +23,7 @@ tag = "v1.32.0"
 [[source]]
 name = "gigly"
 repository = "https://github.com/gigly-inc/.github"
-tag = "v1.6.0"
+tag = "v1.9.0"
 
 [[plugin]]
 name = "markdownlint"
