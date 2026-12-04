@@ -1,13 +1,32 @@
 {
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-    "description": "Renovate preset for this organization's repositories: the shared coding standards, with this organization's reusable workflows kept on their version tags and its npm packages disabled",
+    "description": "Renovate preset for this organization's repositories: the shared coding standards, with this organization's reusable workflows and qlty source kept on their version tags and its npm packages disabled",
     "extends": ["github>sinemacula/coding-standards"],
+    "customManagers": [
+        {
+            "customType": "regex",
+            "description": "The tag of this organization's qlty source in .qlty/qlty.toml",
+            "managerFilePatterns": ["/(^|/)\\.qlty/qlty\\.toml$/"],
+            "matchStrings": [
+                "(?:^|\\r?\\n)[ \\t]*repository[ \\t]*=[ \\t]*\"https://github\\.com/gigly-inc/\\.github\"[^\\[]*?\\r?\\n[ \\t]*tag[ \\t]*=[ \\t]*\"(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)\""
+            ],
+            "depNameTemplate": "gigly-inc/.github",
+            "datasourceTemplate": "github-tags"
+        }
+    ],
     "packageRules": [
         {
             "description": "This organization's reusable workflows stay on their version tags, like GitHub's and Sine Macula's",
             "matchManagers": ["github-actions"],
             "matchPackageNames": ["gigly-inc/**"],
             "pinDigests": false
+        },
+        {
+            "description": "The qlty source moves with this organization's reusable workflows, in the GitHub Actions PR",
+            "matchManagers": ["custom.regex"],
+            "matchPackageNames": ["gigly-inc/.github"],
+            "enabled": true,
+            "groupName": "GitHub Actions"
         },
         {
             "description": "Renovate cannot read this organization's npm registry, so its packages stay disabled whatever the shared standards enable",

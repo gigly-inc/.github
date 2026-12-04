@@ -8,8 +8,9 @@ This repository contains the default [community health files][health-files] for 
 ## Renovate presets
 
 `default.json` is the organization's Renovate preset. It extends the shared coding standards, which update only
-themselves and GitHub Actions. It keeps this organization's reusable workflows on their version tags and disables its
-`@gigly-inc` npm packages, since Renovate cannot read their registry. A repository uses it with:
+themselves and GitHub Actions. It keeps this organization's reusable workflows on their version tags, bumps the
+`gigly` qlty source's tag in `.qlty/qlty.toml` in the same GitHub Actions PR, and disables its `@gigly-inc` npm
+packages, since Renovate cannot read their registry. A repository uses it with:
 
 ```json
 {
