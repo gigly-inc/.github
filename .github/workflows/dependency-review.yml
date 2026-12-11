@@ -1,0 +1,38 @@
+# ==============================================================================
+# DEPENDENCY REVIEW
+# ==============================================================================
+# Fails a pull request that adds a dependency with a known vulnerability, or
+# moves one to a vulnerable version, at any severity and in any scope. Runs
+# directly on target repositories as an org-wide ruleset "Require workflows"
+# rule, hence a standalone pull_request trigger rather than workflow_call.
+# ==============================================================================
+name: Dependency Review
+
+# ==============================================================================
+# TRIGGER
+# ==============================================================================
+on:
+    pull_request:
+        types: [ opened, reopened, synchronize ]
+
+# ==============================================================================
+# PERMISSIONS
+# ==============================================================================
+permissions:
+    contents: read
+
+jobs:
+
+    # ==========================================================================
+    # JOB: REVIEW DEPENDENCY CHANGES
+    # ==========================================================================
+    review:
+        name: Dependency review
+        runs-on: ubuntu-latest
+
+        steps:
+            -   name: Review dependency changes
+                uses: actions/dependency-review-action@v5.0.1
+                with:
+                    fail-on-severity: low
+                    fail-on-scopes: runtime, development, unknown
