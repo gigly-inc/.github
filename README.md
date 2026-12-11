@@ -24,6 +24,15 @@ npm updates: minor and patch updates come as one PR early on Monday (UTC), each 
 automerged except the coding standards, and lock files are maintained weekly. An application extends
 `github>gigly-inc/.github:application` in place of the default.
 
+## Required workflows
+
+The organization's "Validate Master (Trunk)" ruleset runs two workflows from this repository on every pull request to
+every repository's default branch:
+
+- `pr-title-lint.yml` checks the title against Conventional Commits.
+- `dependency-review.yml` fails a pull request that adds a dependency with a known vulnerability, or moves one to a
+  vulnerable version.
+
 ## qlty source
 
 `source.toml` layers this organization's lint policy over the shared coding standards. Its `security/zizmor.yml`
