@@ -1,0 +1,79 @@
+# ==============================================================================
+# ASSERT CLEAN WORKTREE
+# ==============================================================================
+# Tests the assert-clean-worktree action on the runners its callers use.
+# ==============================================================================
+name: Assert Clean Worktree
+
+# ==============================================================================
+# TRIGGER
+# ==============================================================================
+on:
+    pull_request:
+    push:
+        branches: [ master ]
+
+# ==============================================================================
+# PERMISSIONS
+# ==============================================================================
+permissions:
+    contents: read
+
+# ==============================================================================
+# DEFAULTS
+# ==============================================================================
+defaults:
+    run:
+        shell: bash
+
+jobs:
+
+    # ==========================================================================
+    # JOB: TEST
+    # ==========================================================================
+    test:
+        name: Test / ${{ matrix.runner }}
+        runs-on: ${{ matrix.runner }}
+
+        strategy:
+            fail-fast: false
+            matrix:
+                runner: [ ubuntu-26.04-arm, macos-26 ]
+
+        steps:
+            -   name: Check out the repository
+                uses: actions/checkout@v7
+                with:
+                    persist-credentials: false
+
+            -   name: Run the script's tests
+                run: .github/actions/assert-clean-worktree/test.sh
+
+            -   name: Dirty a throwaway repository
+                run: |
+                    git init --quiet "$RUNNER_TEMP/dirty"
+                    cd "$RUNNER_TEMP/dirty"
+                    echo 'as committed' >tracked.txt
+                    git add tracked.txt
+                    git -c user.name=Tests -c user.email=tests@gogigly.com commit --quiet --no-gpg-sign --message fixture
+                    echo 'as some step left it' >tracked.txt
+
+            # Expected to fail, which proves the action reads the working-directory input.
+            -   name: Run the action on the dirty repository
+                id: dirty
+                continue-on-error: true
+                uses: ./.github/actions/assert-clean-worktree
+                with:
+                    working-directory: ${{ runner.temp }}/dirty
+
+            -   name: Check the action failed
+                env:
+                    OUTCOME: ${{ steps.dirty.outcome }}
+                run: |
+                    if [ "$OUTCOME" != failure ]; then
+                        echo "::error::The action passed a dirty work tree."
+                        exit 1
+                    fi
+
+            -   name: Run the action on the checkout
+                uses: ./.github/actions/assert-clean-worktree
