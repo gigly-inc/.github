@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.0](https://github.com/gigly-inc/.github/compare/v1.9.0...v1.10.0) (2026-12-16)
+
+
+### Features
+
+* **actions:** add an action that fails a job when a step changed the checkout ([#92](https://github.com/gigly-inc/.github/issues/92)) ([6ae8e4c](https://github.com/gigly-inc/.github/commit/6ae8e4cd20ea705dc80128959886925f8799e2b6))
+* **workflows:** fail pull requests that add a dependency with a known vulnerability ([#88](https://github.com/gigly-inc/.github/issues/88)) ([494178d](https://github.com/gigly-inc/.github/commit/494178d43473df0fad756c582e8d55b1bc60df65))
+
 ## [1.9.0](https://github.com/gigly-inc/.github/compare/v1.8.0...v1.9.0) (2026-12-04)
 
 
