@@ -1,0 +1,24 @@
+# ==============================================================================
+# ACTION: Assert Clean Worktree
+# ==============================================================================
+# Fails when an earlier step in the job changed tracked files or added files
+# that are not ignored, printing the status and diff and writing the likely
+# cause to the job summary. Run it as a job's last step, after the steps it
+# guards. It never checks out: the caller's checkout is the evidence it reads.
+# ==============================================================================
+name: Assert Clean Worktree
+description: Fails when a step in the job changed the checked-out repository.
+
+inputs:
+    working-directory:
+        description: Directory inside the git work tree to check, relative to the workspace.
+        required: false
+        default: .
+
+runs:
+    using: composite
+    steps:
+        -   name: Check the work tree
+            shell: bash
+            working-directory: ${{ inputs.working-directory }}
+            run: '"$GITHUB_ACTION_PATH/assert-clean-worktree.sh"'
