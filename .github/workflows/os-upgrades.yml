@@ -103,6 +103,15 @@ jobs:
                     repository: app
                     commit: ${{ env.ALPINE_CURRENT }}
 
+            -   name: Force upgraded Alpine
+                id: alpine-forced
+                uses: ./.github/actions/os-upgrades
+                with:
+                    registry: localhost:5000
+                    repository: app
+                    commit: ${{ env.ALPINE_CURRENT }}
+                    force: true
+
             -   name: Check stale Debian
                 id: debian-stale
                 uses: ./.github/actions/os-upgrades
@@ -123,6 +132,7 @@ jobs:
                 env:
                     ALPINE_STALE_DECISION: ${{ steps.alpine-stale.outputs.rebuild }} ${{ steps.alpine-stale.outputs.tag }}
                     ALPINE_CURRENT_DECISION: ${{ steps.alpine-current.outputs.rebuild }} ${{ steps.alpine-current.outputs.tag }}
+                    ALPINE_FORCED_DECISION: ${{ steps.alpine-forced.outputs.rebuild }} ${{ steps.alpine-forced.outputs.tag }}
                     DEBIAN_STALE_DECISION: ${{ steps.debian-stale.outputs.rebuild }} ${{ steps.debian-stale.outputs.tag }}
                     DEBIAN_CURRENT_DECISION: ${{ steps.debian-current.outputs.rebuild }} ${{ steps.debian-current.outputs.tag }}
                 run: |
@@ -136,6 +146,7 @@ jobs:
 
                     expect 'Stale Alpine' "$ALPINE_STALE_DECISION" "true $ALPINE_STALE-$GITHUB_RUN_ID"
                     expect 'Upgraded Alpine' "$ALPINE_CURRENT_DECISION" 'false '
+                    expect 'Forced Alpine' "$ALPINE_FORCED_DECISION" "true $ALPINE_CURRENT-$GITHUB_RUN_ID"
                     expect 'Stale Debian' "$DEBIAN_STALE_DECISION" "true $DEBIAN_STALE-$GITHUB_RUN_ID"
                     expect 'Upgraded Debian' "$DEBIAN_CURRENT_DECISION" 'false '
                     exit "$failed"

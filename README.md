@@ -35,6 +35,44 @@ every repository's default branch:
 - `dependency-review.yml` fails a pull request that adds a dependency with a known vulnerability, or moves one to a
   vulnerable version.
 
+## OS upgrades action
+
+`.github/actions/os-upgrades` decides whether a scheduled or dispatched release rebuilds master's head. It returns
+`rebuild` and the `tag` to build: `<sha>-<run_id>` when the head's newest image has OS packages to upgrade, `<sha>` when
+the head has no image, and `rebuild=false` with no tag when nothing is upgradable. A push builds as before, without
+it. A release job calls it after assuming its push role and logging Docker in to the registry:
+
+```yaml
+on:
+    push:
+        branches: [ master ]
+    schedule:
+        - cron: '<staggered per repository>'
+    workflow_dispatch:
+        inputs:
+            force:
+                description: Rebuild without checking for packages to upgrade
+                type: boolean
+                default: false
+
+# In the push job:
+-   name: Check for OS upgrades
+    id: upgrades
+    if: github.event_name != 'push'
+    uses: gigly-inc/.github/.github/actions/os-upgrades@<version>
+    with:
+        registry: ${{ env.REGISTRY }}
+        repository: <repository>
+        force: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+```
+
+The build steps then run `if: steps.upgrades.outputs.rebuild != 'false'` and tag
+`${{ steps.upgrades.outputs.tag || github.sha }}`; a scheduled run always checks.
+
+A forced dispatch is for recovery, such as an image whose scan expired or failed. Recover with a new dispatch, never a
+re-run: a re-run keeps the run id, so it reads back the image the run already pushed. Wait for the rebuilt image's scan
+to finish before promoting it.
+
 ## qlty source
 
 `source.toml` layers this organization's lint policy over the shared coding standards. Its `security/zizmor.yml`
