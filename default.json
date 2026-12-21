@@ -1,7 +1,8 @@
 {
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-    "description": "Renovate preset for this organization's repositories: the shared coding standards, with this organization's reusable workflows and qlty source kept on their version tags and its npm packages disabled",
+    "description": "Renovate preset for this organization's repositories: the shared coding standards, with this organization's reusable workflows and qlty source kept on their version tags, its npm packages disabled and Dockerfile base images kept on their newest digest",
     "extends": ["github>sinemacula/coding-standards"],
+    "enabledManagers": ["custom.regex", "composer", "npm", "github-actions", "dockerfile"],
     "customManagers": [
         {
             "customType": "regex",
@@ -31,6 +32,19 @@
         {
             "description": "Renovate cannot read this organization's npm registry, so its packages stay disabled whatever the shared standards enable",
             "matchPackageNames": ["@gigly-inc/**"],
+            "enabled": false
+        },
+        {
+            "description": "A Dockerfile's base images are looked up, raising their new digests as one PR",
+            "matchManagers": ["dockerfile"],
+            "matchDatasources": ["docker"],
+            "enabled": true,
+            "groupName": "Base images"
+        },
+        {
+            "description": "A base image's new digest under the same tag carries its OS fixes; a new tag is a change of its own and stays manual",
+            "matchManagers": ["dockerfile"],
+            "matchUpdateTypes": ["major", "minor", "patch"],
             "enabled": false
         }
     ]

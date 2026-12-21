@@ -1,4 +1,11 @@
 {
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-    "extends": ["github>gigly-inc/.github"]
+    "extends": ["github>gigly-inc/.github"],
+    "packageRules": [
+        {
+            "description": "The policy's test Dockerfile is a fixture, not an image anything runs",
+            "matchFileNames": ["policy/**"],
+            "enabled": false
+        }
+    ]
 }

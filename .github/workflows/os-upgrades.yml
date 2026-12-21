@@ -1,0 +1,141 @@
+# ==============================================================================
+# OS UPGRADES
+# ==============================================================================
+# Tests the os-upgrades action: its script against stand-ins, then the action
+# against Alpine and Debian images, stale and freshly upgraded, served from a
+# local registry with a stand-in for the AWS CLI's listing.
+# ==============================================================================
+name: OS Upgrades
+
+# ==============================================================================
+# TRIGGER
+# ==============================================================================
+on:
+    pull_request:
+    push:
+        branches: [ master ]
+
+# ==============================================================================
+# PERMISSIONS
+# ==============================================================================
+permissions:
+    contents: read
+
+# ==============================================================================
+# DEFAULTS
+# ==============================================================================
+defaults:
+    run:
+        shell: bash
+
+jobs:
+
+    # ==========================================================================
+    # JOB: TEST
+    # ==========================================================================
+    test:
+        name: Test
+        runs-on: ubuntu-26.04-arm
+
+        # Each fixture image is the only image of its own commit.
+        env:
+            ALPINE_STALE: "1111111111111111111111111111111111111111"
+            ALPINE_CURRENT: "2222222222222222222222222222222222222222"
+            DEBIAN_STALE: "3333333333333333333333333333333333333333"
+            DEBIAN_CURRENT: "4444444444444444444444444444444444444444"
+
+        steps:
+            -   name: Check out the repository
+                uses: actions/checkout@v7
+                with:
+                    persist-credentials: false
+
+            -   name: Run the script's tests
+                run: .github/actions/os-upgrades/test.sh
+
+            -   name: Start a local registry
+                run: |
+                    docker run --detach --publish 5000:5000 \
+                        registry:3@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
+
+            # Point releases a year old have fixes to take; the user is not root, as in the applications' images.
+            -   name: Push the fixture images
+                run: |
+                    alpine=alpine:3.23.0@sha256:51183f2cfa6320055da30872f211093f9ff1d3cf06f39a0bdb212314c5dc7375
+                    debian=debian:trixie-20250811-slim@sha256:c85a2732e97694ea77237c61304b3bb410e0e961dd6ee945997a06c788c545bb
+
+                    push() {
+                        docker build --quiet --tag "localhost:5000/app:$1" - >/dev/null
+                        docker push --quiet "localhost:5000/app:$1" >/dev/null
+                        jq -n --arg tag "$1" --arg digest "$(docker inspect --format '{{index .RepoDigests 0}}' \
+                            "localhost:5000/app:$1" | cut -d@ -f2)" \
+                            '{imageDigest: $digest, imagePushedAt: "2026-12-01T00:00:00+00:00", imageTags: [$tag]}'
+                    }
+
+                    {
+                        printf 'FROM %s\nUSER nobody\n' "$alpine" | push "$ALPINE_STALE"
+                        printf 'FROM %s\nRUN apk upgrade --no-cache\nUSER nobody\n' "$alpine" | push "$ALPINE_CURRENT"
+                        printf 'FROM %s\nUSER nobody\n' "$debian" | push "$DEBIAN_STALE"
+                        printf 'FROM %s\nRUN %s\nUSER nobody\n' "$debian" \
+                            'apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*' | push "$DEBIAN_CURRENT"
+                    } | jq -s '{imageDetails: .}' >"$RUNNER_TEMP/images.json"
+
+            -   name: Stand in for the AWS CLI
+                run: |
+                    mkdir "$RUNNER_TEMP/bin"
+                    printf '#!/bin/sh\ncat "%s/images.json"\n' "$RUNNER_TEMP" >"$RUNNER_TEMP/bin/aws"
+                    chmod +x "$RUNNER_TEMP/bin/aws"
+                    echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+
+            -   name: Check stale Alpine
+                id: alpine-stale
+                uses: ./.github/actions/os-upgrades
+                with:
+                    registry: localhost:5000
+                    repository: app
+                    commit: ${{ env.ALPINE_STALE }}
+
+            -   name: Check upgraded Alpine
+                id: alpine-current
+                uses: ./.github/actions/os-upgrades
+                with:
+                    registry: localhost:5000
+                    repository: app
+                    commit: ${{ env.ALPINE_CURRENT }}
+
+            -   name: Check stale Debian
+                id: debian-stale
+                uses: ./.github/actions/os-upgrades
+                with:
+                    registry: localhost:5000
+                    repository: app
+                    commit: ${{ env.DEBIAN_STALE }}
+
+            -   name: Check upgraded Debian
+                id: debian-current
+                uses: ./.github/actions/os-upgrades
+                with:
+                    registry: localhost:5000
+                    repository: app
+                    commit: ${{ env.DEBIAN_CURRENT }}
+
+            -   name: Check the decisions
+                env:
+                    ALPINE_STALE_DECISION: ${{ steps.alpine-stale.outputs.rebuild }} ${{ steps.alpine-stale.outputs.tag }}
+                    ALPINE_CURRENT_DECISION: ${{ steps.alpine-current.outputs.rebuild }} ${{ steps.alpine-current.outputs.tag }}
+                    DEBIAN_STALE_DECISION: ${{ steps.debian-stale.outputs.rebuild }} ${{ steps.debian-stale.outputs.tag }}
+                    DEBIAN_CURRENT_DECISION: ${{ steps.debian-current.outputs.rebuild }} ${{ steps.debian-current.outputs.tag }}
+                run: |
+                    failed=0
+                    expect() {
+                        if [ "$2" != "$3" ]; then
+                            echo "::error::$1 decided '$2', not '$3'."
+                            failed=1
+                        fi
+                    }
+
+                    expect 'Stale Alpine' "$ALPINE_STALE_DECISION" "true $ALPINE_STALE-$GITHUB_RUN_ID"
+                    expect 'Upgraded Alpine' "$ALPINE_CURRENT_DECISION" 'false '
+                    expect 'Stale Debian' "$DEBIAN_STALE_DECISION" "true $DEBIAN_STALE-$GITHUB_RUN_ID"
+                    expect 'Upgraded Debian' "$DEBIAN_CURRENT_DECISION" 'false '
+                    exit "$failed"
