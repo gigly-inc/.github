@@ -2,8 +2,9 @@
 # OS UPGRADES
 # ==============================================================================
 # Tests the os-upgrades action: its script against stand-ins, then the action
-# against Alpine and Debian images, stale and freshly upgraded, served from a
-# local registry with a stand-in for the AWS CLI's listing.
+# against Alpine and Debian images, stale and freshly upgraded, and Debian images
+# with packages apt keeps back, served from a local registry with a stand-in for
+# the AWS CLI's listing.
 # ==============================================================================
 name: OS Upgrades
 
@@ -43,6 +44,10 @@ jobs:
             ALPINE_CURRENT: "2222222222222222222222222222222222222222"
             DEBIAN_STALE: "3333333333333333333333333333333333333333"
             DEBIAN_CURRENT: "4444444444444444444444444444444444444444"
+            NEW_PACKAGE_STALE: "5555555555555555555555555555555555555555"
+            NEW_PACKAGE_CURRENT: "6666666666666666666666666666666666666666"
+            REMOVAL: "7777777777777777777777777777777777777777"
+            HELD: "8888888888888888888888888888888888888888"
 
         steps:
             -   name: Check out the repository
@@ -58,6 +63,41 @@ jobs:
                     docker run --detach --publish 5000:5000 \
                         registry:3@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
 
+            # Its only package source is a local one, so what apt can upgrade never changes.
+            -   name: Build the kept-back packages' base image
+                run: |
+                    docker build --tag kept-back - <<'DOCKERFILE'
+                    FROM debian:trixie-20250811-slim@sha256:c85a2732e97694ea77237c61304b3bb410e0e961dd6ee945997a06c788c545bb
+                    RUN <<'EOF'
+                    set -eu
+                    rm /etc/apt/sources.list.d/*
+                    echo 'deb [trusted=yes] copy:/repo ./' >/etc/apt/sources.list
+                    mkdir -p /repo /package/DEBIAN
+                    cd /repo
+
+                    package() {
+                        deb="$1_$2.deb"
+                        printf '%s\n' "Package: $1" "Version: $2" 'Architecture: all' 'Description: Fixture' \
+                            'Maintainer: Nobody <nobody@example.com>' ${3:+"$3"} >/package/DEBIAN/control
+                        dpkg-deb --build /package "$deb"
+                        dpkg-deb --field "$deb" >>Packages
+                        printf '%s\n' "Filename: ./$deb" "Size: $(stat -c %s "$deb")" \
+                            "SHA256: $(sha256sum "$deb" | cut -d' ' -f1)" '' >>Packages
+                    }
+
+                    package plain 1
+                    package plain 2
+                    package held 1
+                    package held 2
+                    package dependency 1
+                    package needs-new 1
+                    package needs-new 2 'Depends: dependency'
+                    package bystander 1
+                    package needs-removal 1
+                    package needs-removal 2 'Conflicts: bystander'
+                    EOF
+                    DOCKERFILE
+
             # Point releases a year old have fixes to take; the user is not root, as in the applications' images.
             -   name: Push the fixture images
                 run: |
@@ -72,12 +112,22 @@ jobs:
                             '{imageDigest: $digest, imagePushedAt: "2026-12-01T00:00:00+00:00", imageTags: [$tag]}'
                     }
 
+                    upgrade='apt-get update && apt-get upgrade -y --with-new-pkgs --no-install-recommends'
+
                     {
                         printf 'FROM %s\nUSER nobody\n' "$alpine" | push "$ALPINE_STALE"
                         printf 'FROM %s\nRUN apk upgrade --no-cache\nUSER nobody\n' "$alpine" | push "$ALPINE_CURRENT"
                         printf 'FROM %s\nUSER nobody\n' "$debian" | push "$DEBIAN_STALE"
-                        printf 'FROM %s\nRUN %s\nUSER nobody\n' "$debian" \
-                            'apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*' | push "$DEBIAN_CURRENT"
+                        printf 'FROM %s\nRUN %s && rm -rf /var/lib/apt/lists/*\nUSER nobody\n' "$debian" "$upgrade" |
+                            push "$DEBIAN_CURRENT"
+                        printf 'FROM kept-back\nRUN dpkg -i /repo/needs-new_1.deb\nUSER nobody\n' |
+                            push "$NEW_PACKAGE_STALE"
+                        printf 'FROM kept-back\nRUN dpkg -i /repo/needs-new_1.deb && %s\nUSER nobody\n' "$upgrade" |
+                            push "$NEW_PACKAGE_CURRENT"
+                        printf 'FROM kept-back\nRUN dpkg -i /repo/bystander_1.deb /repo/needs-removal_1.deb\nUSER nobody\n' |
+                            push "$REMOVAL"
+                        printf 'FROM kept-back\nRUN dpkg -i /repo/held_1.deb && apt-mark hold held\nUSER nobody\n' |
+                            push "$HELD"
                     } | jq -s '{imageDetails: .}' >"$RUNNER_TEMP/images.json"
 
             -   name: Stand in for the AWS CLI
@@ -128,6 +178,60 @@ jobs:
                     repository: app
                     commit: ${{ env.DEBIAN_CURRENT }}
 
+            -   name: Check Debian with an upgrade that needs a new package
+                id: new-package-stale
+                uses: ./.github/actions/os-upgrades
+                with:
+                    registry: localhost:5000
+                    repository: app
+                    commit: ${{ env.NEW_PACKAGE_STALE }}
+
+            -   name: Check Debian upgraded with a new package
+                id: new-package-current
+                uses: ./.github/actions/os-upgrades
+                with:
+                    registry: localhost:5000
+                    repository: app
+                    commit: ${{ env.NEW_PACKAGE_CURRENT }}
+
+            -   name: Check Debian with an upgrade that needs a removal
+                id: removal
+                uses: ./.github/actions/os-upgrades
+                with:
+                    registry: localhost:5000
+                    repository: app
+                    commit: ${{ env.REMOVAL }}
+
+            -   name: Check Debian with a held package
+                id: held
+                uses: ./.github/actions/os-upgrades
+                with:
+                    registry: localhost:5000
+                    repository: app
+                    commit: ${{ env.HELD }}
+
+            -   name: Check the listing names what apt keeps back
+                run: |
+                    docker build --quiet --tag mixed - <<'EOF'
+                    FROM kept-back
+                    RUN dpkg -i /repo/plain_1.deb /repo/needs-new_1.deb /repo/bystander_1.deb /repo/needs-removal_1.deb \
+                            /repo/held_1.deb \
+                        && apt-mark hold held
+                    EOF
+
+                    docker run --rm --interactive --entrypoint sh mixed -s \
+                        <.github/actions/os-upgrades/upgradable.sh >"$RUNNER_TEMP/upgrades" 2>"$RUNNER_TEMP/kept-back"
+
+                    diff - <(cut -d' ' -f1,2 "$RUNNER_TEMP/upgrades" | sort) <<'EOF'
+                    Inst dependency
+                    Inst needs-new
+                    Inst plain
+                    EOF
+                    diff - <(cut -d/ -f1 "$RUNNER_TEMP/kept-back" | sort) <<'EOF'
+                    Kept back: held
+                    Kept back: needs-removal
+                    EOF
+
             -   name: Check the decisions
                 env:
                     ALPINE_STALE_DECISION: ${{ steps.alpine-stale.outputs.rebuild }} ${{ steps.alpine-stale.outputs.tag }}
@@ -135,6 +239,10 @@ jobs:
                     ALPINE_FORCED_DECISION: ${{ steps.alpine-forced.outputs.rebuild }} ${{ steps.alpine-forced.outputs.tag }}
                     DEBIAN_STALE_DECISION: ${{ steps.debian-stale.outputs.rebuild }} ${{ steps.debian-stale.outputs.tag }}
                     DEBIAN_CURRENT_DECISION: ${{ steps.debian-current.outputs.rebuild }} ${{ steps.debian-current.outputs.tag }}
+                    NEW_PACKAGE_STALE_DECISION: ${{ steps.new-package-stale.outputs.rebuild }} ${{ steps.new-package-stale.outputs.tag }}
+                    NEW_PACKAGE_CURRENT_DECISION: ${{ steps.new-package-current.outputs.rebuild }} ${{ steps.new-package-current.outputs.tag }}
+                    REMOVAL_DECISION: ${{ steps.removal.outputs.rebuild }} ${{ steps.removal.outputs.tag }}
+                    HELD_DECISION: ${{ steps.held.outputs.rebuild }} ${{ steps.held.outputs.tag }}
                 run: |
                     failed=0
                     expect() {
@@ -149,4 +257,8 @@ jobs:
                     expect 'Forced Alpine' "$ALPINE_FORCED_DECISION" "true $ALPINE_CURRENT-$GITHUB_RUN_ID"
                     expect 'Stale Debian' "$DEBIAN_STALE_DECISION" "true $DEBIAN_STALE-$GITHUB_RUN_ID"
                     expect 'Upgraded Debian' "$DEBIAN_CURRENT_DECISION" 'false '
+                    expect 'New package' "$NEW_PACKAGE_STALE_DECISION" "true $NEW_PACKAGE_STALE-$GITHUB_RUN_ID"
+                    expect 'Upgraded new package' "$NEW_PACKAGE_CURRENT_DECISION" 'false '
+                    expect 'Removal' "$REMOVAL_DECISION" 'false '
+                    expect 'Held package' "$HELD_DECISION" 'false '
                     exit "$failed"

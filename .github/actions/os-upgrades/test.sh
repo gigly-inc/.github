@@ -98,7 +98,7 @@ begin 'feeds the image the package check'
 images "sha256:new 2026-12-10T00:00:00+00:00 ${commit}"
 run
 expect_contains docker.stdin "apk version -l '<'"
-expect_contains docker.stdin 'apt list --upgradable'
+expect_contains docker.stdin 'apt-get upgrade --simulate --with-new-pkgs --no-install-recommends'
 
 begin 'skips the rebuild when nothing is upgradable'
 images "sha256:new 2026-12-10T00:00:00+00:00 ${commit}"

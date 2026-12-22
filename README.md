@@ -40,7 +40,12 @@ every repository's default branch:
 `.github/actions/os-upgrades` decides whether a scheduled or dispatched release rebuilds master's head. It returns
 `rebuild` and the `tag` to build: `<sha>-<run_id>` when the head's newest image has OS packages to upgrade, `<sha>` when
 the head has no image, and `rebuild=false` with no tag when nothing is upgradable. A push builds as before, without
-it. A release job calls it after assuming its push role and logging Docker in to the registry:
+it.
+
+On Debian it counts only what `apt-get upgrade --with-new-pkgs --no-install-recommends` would install, so the
+image's Dockerfile must upgrade with the same options. The log lists the packages apt would keep back.
+
+A release job calls it after assuming its push role and logging Docker in to the registry:
 
 ```yaml
 on:
