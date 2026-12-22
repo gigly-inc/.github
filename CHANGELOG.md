@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.11.0](https://github.com/gigly-inc/.github/compare/v1.10.0...v1.11.0) (2026-12-22)
+
+
+### Features
+
+* **actions:** let a dispatched recovery force the OS upgrade check's rebuild ([#99](https://github.com/gigly-inc/.github/issues/99)) ([b3bcf21](https://github.com/gigly-inc/.github/commit/b3bcf218e29072786be5e35dc4477ca80db80981))
+* check a commit's newest image for OS upgrades and raise base-image digests ([#97](https://github.com/gigly-inc/.github/issues/97)) ([bd51200](https://github.com/gigly-inc/.github/commit/bd512006023d4f86f938772ceee79ecdb1d1d2f6))
+
 ## [1.10.0](https://github.com/gigly-inc/.github/compare/v1.9.0...v1.10.0) (2026-12-16)
 
 
