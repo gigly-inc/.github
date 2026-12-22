@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.1](https://github.com/gigly-inc/.github/compare/v1.11.0...v1.11.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **actions:** count only the Debian upgrades apt would install ([#100](https://github.com/gigly-inc/.github/issues/100)) ([bff1bf8](https://github.com/gigly-inc/.github/commit/bff1bf89c17b7b3834fc48401b40c256a625b5e4))
+
 ## [1.11.0](https://github.com/gigly-inc/.github/compare/v1.10.0...v1.11.0) (2026-12-22)
 
 
