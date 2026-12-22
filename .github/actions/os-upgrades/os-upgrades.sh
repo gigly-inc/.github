@@ -2,8 +2,9 @@
 #
 # Decides whether a release run that no push started rebuilds the commit's
 # image, and under which tag: the run's own tag when the commit's newest image
-# has OS packages to upgrade, or when an earlier attempt of the run pushed it,
-# and the commit's own tag when it has no image yet.
+# has OS packages to upgrade, when the run forces a rebuild, or when an earlier
+# attempt of the run pushed it, and the commit's own tag when it has no image
+# yet.
 #
 # @author      Ben Carey <ben.carey@gogigly.com>
 # @copyright   2026 Gigly, Inc.
@@ -12,6 +13,11 @@ set -euo pipefail
 
 if [[ ! ${COMMIT} =~ ^[0-9a-f]{40}$ ]]; then
 	echo "::error title=Not a commit::'${COMMIT}' is not a full commit SHA."
+	exit 1
+fi
+
+if [[ ${FORCE} != true && ${FORCE} != false ]]; then
+	echo "::error title=Not a boolean::force is '${FORCE}', not 'true' or 'false'."
 	exit 1
 fi
 
@@ -38,6 +44,12 @@ digest="$(jq -r --arg commit "${COMMIT}" '
 if [ -z "${digest}" ]; then
 	echo "${COMMIT} has no image yet."
 	decide true "${COMMIT}"
+	exit 0
+fi
+
+if [ "${FORCE}" = true ]; then
+	echo 'Forced: rebuilding without checking for packages to upgrade.'
+	decide true "${run_tag}"
 	exit 0
 fi
 

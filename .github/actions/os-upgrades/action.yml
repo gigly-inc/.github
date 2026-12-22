@@ -21,6 +21,10 @@ inputs:
         description: The commit whose images are checked, as its full SHA.
         required: false
         default: ${{ github.sha }}
+    force:
+        description: "'true' to rebuild without checking for packages to upgrade, for a dispatched recovery."
+        required: false
+        default: 'false'
 
 outputs:
     rebuild:
@@ -42,4 +46,5 @@ runs:
                 REGISTRY: ${{ inputs.registry }}
                 REPOSITORY: ${{ inputs.repository }}
                 COMMIT: ${{ inputs.commit }}
+                FORCE: ${{ inputs.force }}
             run: '"$GITHUB_ACTION_PATH/os-upgrades.sh"'

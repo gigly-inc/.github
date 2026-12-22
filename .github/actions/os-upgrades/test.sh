@@ -40,6 +40,7 @@ begin() {
 	: >"${CASE}/upgradable"
 	echo 0 >"${CASE}/docker-code"
 	COMMIT="${commit}"
+	FORCE=false
 }
 
 # Each argument is one image as <digest> <pushed at> <tag>...
@@ -56,7 +57,7 @@ images() {
 run() {
 	: >"${CASE}/output"
 	code=0
-	PATH="${root}/bin:${PATH}" COMMIT="${COMMIT}" GITHUB_RUN_ID=4242 GITHUB_OUTPUT="${CASE}/output" \
+	PATH="${root}/bin:${PATH}" COMMIT="${COMMIT}" FORCE="${FORCE}" GITHUB_RUN_ID=4242 GITHUB_OUTPUT="${CASE}/output" \
 		REGISTRY=registry.example REPOSITORY=app "${script}" >"${CASE}/stdout" 2>&1 || code=$?
 }
 
@@ -142,6 +143,42 @@ echo 1 >"${CASE}/docker-code"
 run
 expect_code 1
 [ ! -s "${CASE}/output" ] || fail 'decided despite the failed check'
+
+begin 'rebuilds under the run tag without checking when forced'
+images "sha256:new 2026-12-10T00:00:00+00:00 ${commit}"
+FORCE=true
+run
+expect_code 0
+expect_output true "${commit}-4242"
+expect_absent docker.log
+
+begin 'builds under the commit tag when forced and the commit has no image'
+FORCE=true
+run
+expect_code 0
+expect_output true "${commit}"
+expect_absent docker.log
+
+begin 'reads back the run tag when forced and an earlier attempt pushed it'
+images "sha256:new 2026-12-10T00:00:00+00:00 ${commit}-4242"
+FORCE=true
+run
+expect_output true "${commit}-4242"
+expect_absent docker.log
+
+begin 'checks the packages when not forced'
+images "sha256:new 2026-12-10T00:00:00+00:00 ${commit}"
+FORCE=false
+run
+expect_output false ''
+expect_contains docker.log "registry.example/app@sha256:new"
+
+begin 'refuses a force that is not a boolean'
+FORCE=yes
+run
+expect_code 1
+expect_contains stdout '::error title=Not a boolean::'
+expect_absent aws.log
 
 begin 'refuses a commit that is not a full SHA'
 COMMIT="${commit:0:7}"
