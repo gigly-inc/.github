@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.0](https://github.com/gigly-inc/.github/compare/v1.11.1...v1.12.0) (2026-12-28)
+
+
+### Features
+
+* **workflows:** check licenses in the dependency review ([#105](https://github.com/gigly-inc/.github/issues/105)) ([a75cf93](https://github.com/gigly-inc/.github/commit/a75cf93b62a837a22f7432c7f5ae3ec40db6749d))
+
 ## [1.11.1](https://github.com/gigly-inc/.github/compare/v1.11.0...v1.11.1) (2026-12-22)
 
 
