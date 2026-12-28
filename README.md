@@ -32,8 +32,9 @@ The organization's "Validate Master (Trunk)" ruleset runs two workflows from thi
 every repository's default branch:
 
 - `pr-title-lint.yml` checks the title against Conventional Commits.
-- `dependency-review.yml` fails a pull request that adds a dependency with a known vulnerability, or moves one to a
-  vulnerable version.
+- `dependency-review.yml` fails a pull request that adds a dependency with a known vulnerability, moves one to a
+  vulnerable version, or adds one under a license its `allow-licenses` does not list. To accept another license, or one
+  package, change the workflow here.
 
 ## OS upgrades action
 
