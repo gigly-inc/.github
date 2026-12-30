@@ -17,7 +17,7 @@ default = true
 [[source]]
 name = "sinemacula"
 repository = "https://github.com/sinemacula/coding-standards"
-tag = "v1.33.0"
+tag = "v1.33.1"
 
 # This repository is the source, so it reads its own zizmor policy from the checkout.
 [[source]]
