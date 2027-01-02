@@ -30,7 +30,7 @@ jobs:
     # JOB: RELEASE
     # ==========================================================================
     release:
-        uses: ./.github/workflows/release.yml
+        uses: sinemacula/.github/.github/workflows/release.yml@v3.6.0
         secrets:
             RELEASE_APP_CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}
             RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
