@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/gigly-inc/.github/compare/v1.12.0...v2.0.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* remove the reusable release workflow ([#110](https://github.com/gigly-inc/.github/issues/110))
+
+### Continuous Integration
+
+* remove the reusable release workflow ([#110](https://github.com/gigly-inc/.github/issues/110)) ([1b7fefd](https://github.com/gigly-inc/.github/commit/1b7fefd431edb08283fe6e68d658efc333a256f3))
+
 ## [1.12.0](https://github.com/gigly-inc/.github/compare/v1.11.1...v1.12.0) (2026-12-28)
 
 
